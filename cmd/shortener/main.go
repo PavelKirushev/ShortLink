@@ -5,13 +5,9 @@ import (
 	"encoding/hex"
 	"io"
 	"net/http"
-	"sync"
 )
 
-var (
-	urls = make(map[string]string)
-	mu   sync.RWMutex
-)
+var Urls = make(map[string]string)
 
 func generateShortID() string {
 	bytes := make([]byte, 4)
@@ -33,19 +29,19 @@ func postUrl(w http.ResponseWriter, r *http.Request) {
 	originalURL := string(body)
 
 	shortID := generateShortID()
-	mu.Lock()
-	urls[shortID] = originalURL
-	mu.Unlock()
+	Urls[shortID] = originalURL
 	w.Header().Set("Content-Type", "text/plain")
 	w.Write([]byte(shortID + "\n"))
 }
 
 func getUrl(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "Only GET allowed", http.StatusBadRequest)
+		return
+	}
 	shortID := r.URL.Path[1:]
 
-	mu.RLock()
-	originalURL, exists := urls[shortID]
-	mu.RUnlock()
+	originalURL, exists := Urls[shortID]
 
 	if !exists {
 		http.Error(w, "Not found", http.StatusBadRequest)
